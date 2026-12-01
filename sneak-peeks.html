@@ -49,9 +49,10 @@ a:focus-visible{outline:3px solid var(--accent-text);outline-offset:3px}
 <body>
 <main>
   <nav>
-    <a href="./">← Home</a>
-    <a href="projects.html">Projects</a>
+    <a href="./">Home</a>
+    <a href="releases.html">Releases</a>
     <a href="sneak-peeks.html" aria-current="page">Sneak Peeks</a>
+    <a href="me.html">Me</a>
   </nav>
 
   <header>
@@ -92,28 +93,18 @@ const PEEKS = [
     status: "In progress",
     blurb: "Live projects feed, activity, and these sneak peeks — more coming.",
     tags: ["Web"],
-    link: { label: "See projects", url: "projects.html" }
+    link: { label: "See the hub", url: "./" }
   }
 ];
 /* ============================================================ */
 
 const esc = s => (s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
-const peeksEl = document.getElementById("peeks");
+const peeks = document.getElementById("peeks");
 
-// Load peeks.json (edited by the Discord bot). Fall back to the inline PEEKS.
-async function loadPeeks(){
-  let list = PEEKS;
-  try{
-    const r = await fetch("peeks.json?_=" + Date.now());
-    if(r.ok){ const j = await r.json(); if(Array.isArray(j)) list = j; }
-  }catch(_){}
-  render(list);
-}
-
-function render(PEEKS){
-  if (!PEEKS.length) { document.getElementById("empty").style.display = "block"; peeksEl.innerHTML = ""; return; }
-  document.getElementById("empty").style.display = "none";
-  peeksEl.innerHTML = PEEKS.map(p => `
+if (!PEEKS.length) {
+  document.getElementById("empty").style.display = "block";
+} else {
+  peeks.innerHTML = PEEKS.map(p => `
     <li class="peek">
       ${p.image ? `<img class="cover" src="${esc(p.image)}" alt="" onerror="this.style.display='none'">` : ""}
       <div class="body">
@@ -128,8 +119,6 @@ function render(PEEKS){
       </div>
     </li>`).join("");
 }
-
-loadPeeks();
 </script>
 </body>
 </html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Releases · Alter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark;
+  --bg:#000000;--surface:#0d0d12;--ink:#ffffff;--muted:#a6a6b3;--line:#26262e;--accent:#5018dd;--accent-text:#9b7bff;--on-accent:#ffffff;
+  --head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html{height:100%}*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 var(--body);-webkit-font-smoothing:antialiased}
+main{max-width:52rem;margin:0 auto;padding:clamp(2rem,8vw,4rem) 1.5rem 4rem}
+nav{display:flex;gap:1.25rem;flex-wrap:wrap;margin-bottom:2.5rem;font-weight:600}
+nav a{color:var(--muted);text-decoration:none}nav a:hover,nav a[aria-current]{color:var(--accent-text)}
+h1{font-family:var(--head);margin:0;font-size:clamp(2.4rem,10vw,4rem);font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:.75rem 0 0;font-size:1.15rem}
+.state{color:var(--muted);padding:1rem 0}
+.rel{list-style:none;margin:clamp(2rem,6vw,3rem) 0 0;padding:0;display:grid;gap:.75rem}
+.rel li{background:rgba(13,13,18,.82);border:1px solid var(--line);border-left:5px solid var(--accent-text);border-radius:.6rem;padding:1rem 1.15rem}
+.rel .r-top{display:flex;justify-content:space-between;gap:1rem;align-items:baseline;flex-wrap:wrap}
+.rel a.r-name{font-family:var(--head);font-size:1.15rem;font-weight:600;color:var(--ink);text-decoration:none}
+.rel a.r-name:hover{color:var(--accent-text)}
+.rel .tag{font-size:.8rem;color:var(--accent-text);border:1px solid var(--accent);border-radius:999px;padding:.1rem .55rem}
+.rel .r-when{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.rel .r-body{color:var(--muted);margin:.6rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+footer{margin-top:4rem;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line);padding-top:1.5rem}
+a:focus-visible{outline:3px solid var(--accent-text);outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <nav>
+    <a href="./">Home</a>
+    <a href="releases.html" aria-current="page">Releases</a>
+    <a href="sneak-peeks.html">Sneak Peeks</a>
+    <a href="me.html">Me</a>
+  </nav>
+  <header>
+    <h1>Releases</h1>
+    <p class="sub">Every published release — updates automatically.</p>
+  </header>
+  <ul class="rel" id="rel"></ul>
+  <p class="state" id="state">Loading releases…</p>
+  <footer>© 2026 Alter Industries · Publish a release on GitHub and it appears here and in Discord.</footer>
+</main>
+<script>
+const GITHUB_USER = "Alter1987";
+const $ = id => document.getElementById(id);
+const esc = s => (s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const ghHeaders = { Accept:"application/vnd.github+json" };
+function timeAgo(iso){const s=Math.floor((Date.now()-new Date(iso))/1000);for(const[n,x]of[["year",31536000],["month",2592000],["week",604800],["day",86400],["hour",3600],["minute",60]]){const k=Math.floor(s/x);if(k>=1)return k+" "+n+(k>1?"s":"")+" ago";}return"just now";}
+
+(async function(){
+  try{
+    const rr = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?sort=updated&per_page=100`, { headers: ghHeaders });
+    if(!rr.ok) throw new Error("HTTP " + rr.status);
+    const repos = (await rr.json()).filter(x => !x.fork);
+    const releases = [];
+    await Promise.all(repos.slice(0,20).map(async repo=>{
+      try{
+        const r = await fetch(`https://api.github.com/repos/${repo.full_name}/releases?per_page=20`, { headers: ghHeaders });
+        if(r.ok){ for(const rel of await r.json()){ if(!rel.draft) releases.push({ repo: repo.name, ...rel }); } }
+      }catch(e){}
+    }));
+    releases.sort((a,b)=> new Date(b.published_at||b.created_at) - new Date(a.published_at||a.created_at));
+    if(!releases.length){ $("state").textContent = "No releases yet. On any repo, click 'Releases → Draft a new release' — it'll show here and post to Discord."; return; }
+    $("state").style.display = "none";
+    $("rel").innerHTML = releases.map(rel=>`
+      <li>
+        <div class="r-top">
+          <a class="r-name" href="${esc(rel.html_url)}" target="_blank" rel="noopener">${esc(rel.repo)} · ${esc(rel.name||rel.tag_name)}</a>
+          <span class="tag">${esc(rel.tag_name)}</span>
+          <span class="r-when">${timeAgo(rel.published_at||rel.created_at)}</span>
+        </div>
+        ${rel.body ? `<div class="r-body">${esc(rel.body.trim()).slice(0,600)}</div>` : ""}
+      </li>`).join("");
+  }catch(e){ $("state").textContent = "Couldn't load releases (" + e.message + ")."; }
+})();
+</script>
+</body>
+</html>
