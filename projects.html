@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Projects · Alter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:dark;
+  --bg:#000000; --surface:#0d0d12; --ink:#ffffff; --muted:#a6a6b3; --line:#26262e;
+  --accent:#5018dd; --accent-text:#9b7bff; --on-accent:#ffffff;
+  --head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html{height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 var(--body);-webkit-font-smoothing:antialiased}
+main{max-width:52rem;margin:0 auto;padding:clamp(2rem,8vw,4rem) 1.5rem 4rem}
+nav{display:flex;gap:1.25rem;flex-wrap:wrap;margin-bottom:2.5rem;font-weight:600}
+nav a{color:var(--muted);text-decoration:none}
+nav a:hover,nav a[aria-current]{color:var(--accent-text)}
+h1,h2{font-family:var(--head);margin:0;line-height:1.05;letter-spacing:-.02em}
+h1{font-size:clamp(2.4rem,10vw,4rem);font-weight:800}
+h2{font-size:1.4rem;font-weight:600;margin:0 0 1rem}
+.sub{color:var(--muted);margin:.75rem 0 0;font-size:1.15rem}
+section{margin-top:clamp(2.5rem,7vw,3.5rem)}
+.muted{color:var(--muted)}
+.state{color:var(--muted);padding:1rem 0}
+
+/* Activity feed */
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.feed li{background:rgba(13,13,18,.82);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:.5rem;padding:.85rem 1rem}
+.feed .act-top{display:flex;justify-content:space-between;gap:1rem;align-items:baseline}
+.feed .act-repo{font-family:var(--head);font-weight:600;color:var(--ink);text-decoration:none}
+.feed .act-repo:hover{color:var(--accent-text)}
+.feed .act-when{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.feed .act-verb{color:var(--muted);font-size:.9rem;margin-top:.1rem}
+.feed .commits{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.25rem}
+.feed .commits li{all:unset;display:block;color:var(--ink);font-size:.95rem;padding-left:1rem;position:relative;overflow-wrap:anywhere}
+.feed .commits li::before{content:"›";position:absolute;left:0;color:var(--accent-text)}
+
+/* Repo cards */
+.repos{list-style:none;margin:0;padding:0;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
+.repos li{background:rgba(13,13,18,.82);border:1px solid var(--line);border-radius:.6rem;padding:1.1rem;display:flex;flex-direction:column;gap:.5rem}
+.repos a.repo-name{font-family:var(--head);font-size:1.15rem;font-weight:600;color:var(--ink);text-decoration:none}
+.repos a.repo-name:hover{color:var(--accent-text)}
+.repos .desc{color:var(--muted);font-size:.95rem;flex:1}
+.repos .meta{display:flex;flex-wrap:wrap;gap:.9rem;color:var(--muted);font-size:.85rem;margin-top:.25rem}
+.repos .dot{width:.7rem;height:.7rem;border-radius:50%;display:inline-block;margin-right:.35rem;vertical-align:-1px;background:var(--accent-text)}
+footer{margin-top:4rem;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line);padding-top:1.5rem}
+a:focus-visible{outline:3px solid var(--accent-text);outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <nav>
+    <a href="./">← Home</a>
+    <a href="projects.html" aria-current="page">Projects</a>
+    <a href="sneak-peeks.html">Sneak Peeks</a>
+  </nav>
+
+  <header>
+    <h1>Projects</h1>
+    <p class="sub">Live from GitHub — updates automatically.</p>
+  </header>
+
+  <section>
+    <h2>Recent activity</h2>
+    <ul class="feed" id="feed"></ul>
+    <p class="state" id="feed-state">Loading activity…</p>
+  </section>
+
+  <section>
+    <h2>Repositories</h2>
+    <ul class="repos" id="repos"></ul>
+    <p class="state" id="repos-state">Loading repositories…</p>
+  </section>
+
+  <footer id="footer">© 2026 Alter Industries</footer>
+</main>
+
+<script>
+/* ============================================================
+   EDIT THIS: your GitHub username. Everything else is automatic.
+   This page only shows PUBLIC repos and PUBLIC activity (private
+   repos never appear here, which keeps private work private).
+   ============================================================ */
+const GITHUB_USER = "Alter1987";
+/* ============================================================ */
+
+const $ = id => document.getElementById(id);
+const esc = s => (s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+function timeAgo(iso){
+  const s = Math.floor((Date.now() - new Date(iso)) / 1000);
+  const u = [["year",31536000],["month",2592000],["week",604800],["day",86400],["hour",3600],["minute",60]];
+  for (const [name, secs] of u){ const n = Math.floor(s/secs); if (n >= 1) return n + " " + name + (n>1?"s":"") + " ago"; }
+  return "just now";
+}
+
+/* ---------- Repositories ---------- */
+async function loadRepos(){
+  try{
+    const r = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?sort=updated&per_page=100`, { headers:{ Accept:"application/vnd.github+json" }});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    let repos = await r.json();
+    repos = repos.filter(x => !x.fork).sort((a,b)=> new Date(b.pushed_at) - new Date(a.pushed_at));
+    if(!repos.length){ $("repos-state").textContent = "No public repositories yet."; return; }
+    $("repos-state").style.display = "none";
+    $("repos").innerHTML = repos.map(x => `
+      <li>
+        <a class="repo-name" href="${esc(x.html_url)}" target="_blank" rel="noopener">${esc(x.name)}</a>
+        <div class="desc">${esc(x.description) || "<span class='muted'>No description</span>"}</div>
+        <div class="meta">
+          ${x.language ? `<span><span class="dot"></span>${esc(x.language)}</span>` : ""}
+          ${x.stargazers_count ? `<span>★ ${x.stargazers_count}</span>` : ""}
+          <span>Updated ${timeAgo(x.pushed_at)}</span>
+        </div>
+      </li>`).join("");
+  }catch(e){ $("repos-state").textContent = "Couldn't load repositories (" + e.message + ")."; }
+}
+
+/* ---------- Recent activity (same events that go to Discord) ---------- */
+async function loadActivity(){
+  try{
+    const r = await fetch(`https://api.github.com/users/${GITHUB_USER}/events/public?per_page=30`, { headers:{ Accept:"application/vnd.github+json" }});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const events = await r.json();
+    const items = [];
+    for(const ev of events){
+      const repo = ev.repo?.name || "";
+      const repoUrl = "https://github.com/" + repo;
+      const when = ev.created_at;
+      if(ev.type === "PushEvent"){
+        const commits = (ev.payload.commits || []).filter(c => (c.message||"").trim());
+        if(!commits.length) continue;   // skip empty/no-message pushes
+        const branch = esc(ev.payload.ref?.replace("refs/heads/","") || "main");
+        items.push(`<li>
+          <div class="act-top"><a class="act-repo" href="${esc(repoUrl)}" target="_blank" rel="noopener">${esc(repo)}</a><span class="act-when">${timeAgo(when)}</span></div>
+          <div class="act-verb">Pushed ${commits.length} commit${commits.length!==1?"s":""} to ${branch}</div>
+          <ul class="commits">${commits.slice(0,5).map(c => `<li>${esc((c.message||"").split("\n")[0])}</li>`).join("")}</ul>
+        </li>`);
+      } else if(ev.type === "CreateEvent" && ev.payload.ref_type === "repository"){
+        items.push(`<li>
+          <div class="act-top"><a class="act-repo" href="${esc(repoUrl)}" target="_blank" rel="noopener">${esc(repo)}</a><span class="act-when">${timeAgo(when)}</span></div>
+          <div class="act-verb">📦 New project published</div>
+        </li>`);
+      } else if(ev.type === "ReleaseEvent"){
+        items.push(`<li>
+          <div class="act-top"><a class="act-repo" href="${esc(repoUrl)}" target="_blank" rel="noopener">${esc(repo)}</a><span class="act-when">${timeAgo(when)}</span></div>
+          <div class="act-verb">🚀 Released ${esc(ev.payload.release?.tag_name || "")}</div>
+        </li>`);
+      }
+    }
+    if(!items.length){ $("feed-state").textContent = "No recent public activity."; return; }
+    $("feed-state").style.display = "none";
+    $("feed").innerHTML = items.slice(0,15).join("");
+  }catch(e){ $("feed-state").textContent = "Couldn't load activity (" + e.message + ")."; }
+}
+
+loadActivity();
+loadRepos();
+</script>
+</body>
+</html>

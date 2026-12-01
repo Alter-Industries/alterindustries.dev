@@ -44,11 +44,19 @@ p{margin:0 0 1rem;max-width:38rem}
 .links a{display:flex;justify-content:space-between;gap:1rem;padding:1rem .25rem;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500}
 .links a span{color:var(--muted);font-weight:400;overflow-wrap:anywhere;text-align:right}
 .links a:hover{background:rgba(13,13,18,.82);color:var(--accent-text)}
+.topnav{position:relative;z-index:1;display:flex;gap:1.25rem;flex-wrap:wrap;max-width:46rem;margin:0 auto;padding:1.25rem 1.5rem 0;font-weight:600}
+.topnav a{color:var(--muted);text-decoration:none}
+.topnav a:hover,.topnav a[aria-current]{color:var(--accent-text)}
 footer{margin-top:4rem;color:var(--muted);font-size:.9rem}
 </style>
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
+<nav class="topnav">
+  <a href="./" aria-current="page">Home</a>
+  <a href="projects.html">Projects</a>
+  <a href="sneak-peeks.html">Sneak Peeks</a>
+</nav>
 <main>
   <header>
     <img class="photo" id="photo" alt="">

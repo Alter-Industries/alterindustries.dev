@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sneak Peeks · Alter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:dark;
+  --bg:#000000; --surface:#0d0d12; --ink:#ffffff; --muted:#a6a6b3; --line:#26262e;
+  --accent:#5018dd; --accent-text:#9b7bff; --on-accent:#ffffff;
+  --head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html{height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 var(--body);-webkit-font-smoothing:antialiased}
+main{max-width:52rem;margin:0 auto;padding:clamp(2rem,8vw,4rem) 1.5rem 4rem}
+nav{display:flex;gap:1.25rem;flex-wrap:wrap;margin-bottom:2.5rem;font-weight:600}
+nav a{color:var(--muted);text-decoration:none}
+nav a:hover,nav a[aria-current]{color:var(--accent-text)}
+h1{font-family:var(--head);margin:0;font-size:clamp(2.4rem,10vw,4rem);font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:.75rem 0 0;font-size:1.15rem}
+.peeks{list-style:none;margin:clamp(2.5rem,7vw,3.5rem) 0 0;padding:0;display:grid;gap:1rem}
+.peek{background:rgba(13,13,18,.82);border:1px solid var(--line);border-radius:.8rem;overflow:hidden;border-top:4px solid var(--accent)}
+.peek .cover{display:block;width:100%;aspect-ratio:16/7;object-fit:cover;background:#111}
+.peek .body{padding:1.25rem 1.35rem}
+.peek .row{display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap}
+.peek h2{font-family:var(--head);font-size:1.4rem;font-weight:600;margin:0;letter-spacing:-.01em}
+.badge{font-size:.78rem;font-weight:600;padding:.25rem .6rem;border-radius:999px;border:1px solid var(--accent);color:var(--accent-text);white-space:nowrap}
+.badge.soon{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.peek p{margin:.6rem 0 0;color:var(--muted)}
+.peek .eta{margin-top:.8rem;font-size:.85rem;color:var(--muted)}
+.peek .eta b{color:var(--ink);font-weight:600}
+.peek .tags{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.8rem}
+.peek .tag{font-size:.78rem;color:var(--muted);border:1px solid var(--line);border-radius:.4rem;padding:.15rem .5rem}
+.peek a.link{display:inline-block;margin-top:.9rem;color:var(--accent-text);font-weight:600;text-decoration:none}
+.peek a.link:hover{text-decoration:underline}
+.empty{color:var(--muted);margin-top:2rem}
+footer{margin-top:4rem;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line);padding-top:1.5rem}
+a:focus-visible{outline:3px solid var(--accent-text);outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <nav>
+    <a href="./">← Home</a>
+    <a href="projects.html">Projects</a>
+    <a href="sneak-peeks.html" aria-current="page">Sneak Peeks</a>
+  </nav>
+
+  <header>
+    <h1>Sneak Peeks</h1>
+    <p class="sub">A look at what's coming next.</p>
+  </header>
+
+  <ul class="peeks" id="peeks"></ul>
+  <p class="empty" id="empty" style="display:none">Nothing to preview right now — check back soon.</p>
+
+  <footer>© 2026 Alter Industries</footer>
+</main>
+
+<script>
+/* ============================================================
+   EDIT THIS LIST. Each {} block is one sneak peek card.
+   - title   : name of the thing (required)
+   - status  : short label, e.g. "Coming soon", "In progress", "Teaser"
+   - soon    : true makes the status badge solid/highlighted
+   - blurb   : a sentence or two describing it
+   - eta     : optional release estimate, e.g. "Late December"
+   - tags    : optional list of short labels
+   - image   : optional cover image (file name in this repo, or a URL)
+   - link    : optional { label, url } button
+   Add, remove, or reorder cards freely. Save and the page updates.
+   ============================================================ */
+const PEEKS = [
+  {
+    title: "Something new in Rec Room",
+    status: "Coming soon",
+    soon: true,
+    blurb: "A new build/circuit project in the works. Details dropping soon.",
+    eta: "Soon™",
+    tags: ["Rec Room", "Circuits"]
+  },
+  {
+    title: "Website v2",
+    status: "In progress",
+    blurb: "Live projects feed, activity, and these sneak peeks — more coming.",
+    tags: ["Web"],
+    link: { label: "See projects", url: "projects.html" }
+  }
+];
+/* ============================================================ */
+
+const esc = s => (s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const peeks = document.getElementById("peeks");
+
+if (!PEEKS.length) {
+  document.getElementById("empty").style.display = "block";
+} else {
+  peeks.innerHTML = PEEKS.map(p => `
+    <li class="peek">
+      ${p.image ? `<img class="cover" src="${esc(p.image)}" alt="" onerror="this.style.display='none'">` : ""}
+      <div class="body">
+        <div class="row">
+          <h2>${esc(p.title)}</h2>
+          ${p.status ? `<span class="badge ${p.soon ? "soon" : ""}">${esc(p.status)}</span>` : ""}
+        </div>
+        ${p.blurb ? `<p>${esc(p.blurb)}</p>` : ""}
+        ${p.eta ? `<div class="eta">ETA: <b>${esc(p.eta)}</b></div>` : ""}
+        ${(p.tags && p.tags.length) ? `<div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+        ${(p.link && p.link.url) ? `<a class="link" href="${esc(p.link.url)}"${/^https?:/.test(p.link.url) ? ' target="_blank" rel="noopener"' : ""}>${esc(p.link.label || "Learn more")} →</a>` : ""}
+      </div>
+    </li>`).join("");
+}
+</script>
+</body>
+</html>
