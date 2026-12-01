@@ -98,12 +98,22 @@ const PEEKS = [
 /* ============================================================ */
 
 const esc = s => (s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
-const peeks = document.getElementById("peeks");
+const peeksEl = document.getElementById("peeks");
 
-if (!PEEKS.length) {
-  document.getElementById("empty").style.display = "block";
-} else {
-  peeks.innerHTML = PEEKS.map(p => `
+// Load peeks.json (edited by the Discord bot). Fall back to the inline PEEKS.
+async function loadPeeks(){
+  let list = PEEKS;
+  try{
+    const r = await fetch("peeks.json?_=" + Date.now());
+    if(r.ok){ const j = await r.json(); if(Array.isArray(j)) list = j; }
+  }catch(_){}
+  render(list);
+}
+
+function render(PEEKS){
+  if (!PEEKS.length) { document.getElementById("empty").style.display = "block"; peeksEl.innerHTML = ""; return; }
+  document.getElementById("empty").style.display = "none";
+  peeksEl.innerHTML = PEEKS.map(p => `
     <li class="peek">
       ${p.image ? `<img class="cover" src="${esc(p.image)}" alt="" onerror="this.style.display='none'">` : ""}
       <div class="body">
@@ -118,6 +128,8 @@ if (!PEEKS.length) {
       </div>
     </li>`).join("");
 }
+
+loadPeeks();
 </script>
 </body>
 </html>

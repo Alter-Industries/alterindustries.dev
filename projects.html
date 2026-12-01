@@ -69,6 +69,11 @@ a:focus-visible{outline:3px solid var(--accent-text);outline-offset:3px}
     <p class="sub">Live from GitHub — updates automatically.</p>
   </header>
 
+  <section id="ann-sec" style="display:none">
+    <h2>Announcements</h2>
+    <ul class="feed" id="announcements"></ul>
+  </section>
+
   <section>
     <h2>Recent activity</h2>
     <ul class="feed" id="feed"></ul>
@@ -125,44 +130,94 @@ async function loadRepos(){
   }catch(e){ $("repos-state").textContent = "Couldn't load repositories (" + e.message + ")."; }
 }
 
-/* ---------- Recent activity (same events that go to Discord) ---------- */
-async function loadActivity(){
+/* ---------- Recent activity ----------
+   Two sources, merged by time:
+   1) activity.json in this site  — written by the sync for EVERY repo
+      (including private ones), with commit messages + file counts, no code.
+   2) GitHub's public events API   — public pushes/releases/new repos.
+*/
+function actRow(repo, verb, when, commitsHtml){
+  const repoUrl = "https://github.com/" + repo;
+  return `<li>
+    <div class="act-top"><a class="act-repo" href="${esc(repoUrl)}" target="_blank" rel="noopener">${esc(repo)}</a><span class="act-when">${timeAgo(when)}</span></div>
+    <div class="act-verb">${verb}</div>
+    ${commitsHtml || ""}
+  </li>`;
+}
+
+async function fromActivityJson(){
+  const out = [];
+  try{
+    const r = await fetch("activity.json?_=" + Date.now());
+    if(!r.ok) return out;
+    const arr = await r.json();
+    for(const e of arr){
+      const repo = (e.repo && e.repo.includes("/")) ? e.repo : (GITHUB_USER + "/" + e.repo);
+      const files = e.files ? ` · ${e.files} file${e.files!==1?"s":""}` : "";
+      const commits = e.message ? `<ul class="commits"><li>${esc((e.message||"").split("\n")[0])}</li></ul>` : "";
+      out.push({ date: e.date, key: repo + "|" + (e.message||"") , html: actRow(repo, "Updated" + files, e.date, commits) });
+    }
+  }catch(_){}
+  return out;
+}
+
+async function fromPublicEvents(){
+  const out = [];
   try{
     const r = await fetch(`https://api.github.com/users/${GITHUB_USER}/events/public?per_page=30`, { headers:{ Accept:"application/vnd.github+json" }});
-    if(!r.ok) throw new Error("HTTP " + r.status);
+    if(!r.ok) return out;
     const events = await r.json();
-    const items = [];
     for(const ev of events){
       const repo = ev.repo?.name || "";
-      const repoUrl = "https://github.com/" + repo;
       const when = ev.created_at;
       if(ev.type === "PushEvent"){
         const commits = (ev.payload.commits || []).filter(c => (c.message||"").trim());
-        if(!commits.length) continue;   // skip empty/no-message pushes
+        if(!commits.length) continue;
         const branch = esc(ev.payload.ref?.replace("refs/heads/","") || "main");
-        items.push(`<li>
-          <div class="act-top"><a class="act-repo" href="${esc(repoUrl)}" target="_blank" rel="noopener">${esc(repo)}</a><span class="act-when">${timeAgo(when)}</span></div>
-          <div class="act-verb">Pushed ${commits.length} commit${commits.length!==1?"s":""} to ${branch}</div>
-          <ul class="commits">${commits.slice(0,5).map(c => `<li>${esc((c.message||"").split("\n")[0])}</li>`).join("")}</ul>
-        </li>`);
+        const cHtml = `<ul class="commits">${commits.slice(0,5).map(c => `<li>${esc((c.message||"").split("\n")[0])}</li>`).join("")}</ul>`;
+        out.push({ date: when, key: repo + "|" + commits[0].message, html: actRow(repo, `Pushed ${commits.length} commit${commits.length!==1?"s":""} to ${branch}`, when, cHtml) });
       } else if(ev.type === "CreateEvent" && ev.payload.ref_type === "repository"){
-        items.push(`<li>
-          <div class="act-top"><a class="act-repo" href="${esc(repoUrl)}" target="_blank" rel="noopener">${esc(repo)}</a><span class="act-when">${timeAgo(when)}</span></div>
-          <div class="act-verb">📦 New project published</div>
-        </li>`);
+        out.push({ date: when, key: repo + "|create", html: actRow(repo, "📦 New project published", when) });
       } else if(ev.type === "ReleaseEvent"){
-        items.push(`<li>
-          <div class="act-top"><a class="act-repo" href="${esc(repoUrl)}" target="_blank" rel="noopener">${esc(repo)}</a><span class="act-when">${timeAgo(when)}</span></div>
-          <div class="act-verb">🚀 Released ${esc(ev.payload.release?.tag_name || "")}</div>
-        </li>`);
+        out.push({ date: when, key: repo + "|rel|" + (ev.payload.release?.tag_name||""), html: actRow(repo, "🚀 Released " + esc(ev.payload.release?.tag_name || ""), when) });
       }
     }
-    if(!items.length){ $("feed-state").textContent = "No recent public activity."; return; }
-    $("feed-state").style.display = "none";
-    $("feed").innerHTML = items.slice(0,15).join("");
-  }catch(e){ $("feed-state").textContent = "Couldn't load activity (" + e.message + ")."; }
+  }catch(_){}
+  return out;
 }
 
+async function loadActivity(){
+  const [a, b] = await Promise.all([fromActivityJson(), fromPublicEvents()]);
+  const seen = new Set();
+  const all = [...a, ...b]
+    .filter(x => { if(seen.has(x.key)) return false; seen.add(x.key); return true; })
+    .sort((x, y) => new Date(y.date) - new Date(x.date));
+  if(!all.length){ $("feed-state").textContent = "No recent activity yet."; return; }
+  $("feed-state").style.display = "none";
+  $("feed").innerHTML = all.slice(0, 15).map(x => x.html).join("");
+}
+
+/* ---------- Announcements (release posts written by the Discord bot) ---------- */
+async function loadAnnouncements(){
+  try{
+    const r = await fetch("announcements.json?_=" + Date.now());
+    if(!r.ok) return;
+    const arr = await r.json();
+    if(!Array.isArray(arr) || !arr.length) return;
+    arr.sort((x,y)=> new Date(y.date) - new Date(x.date));
+    document.getElementById("ann-sec").style.display = "";
+    document.getElementById("announcements").innerHTML = arr.slice(0,10).map(a => {
+      const title = a.title || (a.project ? a.project + (a.version ? " " + a.version : "") : "Announcement");
+      const link = a.url ? `<a class="repo-name" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title);
+      return `<li>
+        <div class="act-top"><span class="act-repo">🚀 ${link}</span><span class="act-when">${a.date ? timeAgo(a.date) : ""}</span></div>
+        ${a.body ? `<div class="act-verb">${esc(a.body)}</div>` : ""}
+      </li>`;
+    }).join("");
+  }catch(_){}
+}
+
+loadAnnouncements();
 loadActivity();
 loadRepos();
 </script>
