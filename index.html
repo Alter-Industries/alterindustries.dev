@@ -132,7 +132,8 @@ async function loadActivity(){
     const r = await fetch("activity.json?_=" + Date.now());
     if(r.ok){
       const arr = await r.json();
-      for(const e of (arr || [])){
+      for(const e of (Array.isArray(arr) ? arr : [])){
+        if(!e || typeof e !== "object" || Array.isArray(e) || !e.repo || !e.date) continue;
         items.push({ date: e.date, html: `<li>
           <div class="act-top"><a class="act-repo" href="https://github.com/${esc(GITHUB_USER)}/${esc(e.repo)}" target="_blank" rel="noopener">${esc(e.repo)}</a><span class="act-when">${timeAgo(e.date)}</span></div>
           <div class="act-verb">Updated${e.files ? " · " + e.files + " file" + (e.files!==1?"s":"") : ""}</div>
