@@ -1,4 +1,5 @@
 [
+{"repo":"recflare-rs","message":"Update .gitignore","files":1,"date":"2026-12-07T05:28:50.4147683Z"},
 {"repo":"dist","message":"Add .gitignore, README.txt +2 more","files":4,"date":"2026-12-07T05:27:56.7067449Z"},
 {"repo":"recflare-rs","message":"Update Cargo.lock, Cargo.toml +7 more","files":9,"date":"2026-12-07T05:15:08.8512902Z"},
 {"repo":"recflare-rs","message":"Add .gitignore, Cargo.lock +30 more","files":32,"date":"2026-12-07T04:43:13.5070367Z"},
