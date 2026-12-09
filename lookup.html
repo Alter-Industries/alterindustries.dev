@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Room Lookup · Alter</title>
+<meta name="description" content="Search archived Rec Room rooms by name, save file, or account.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark;
+  --bg:#000000;--surface:#0d0d12;--ink:#ffffff;--muted:#a6a6b3;--line:#26262e;--accent:#5018dd;--accent-text:#9b7bff;--on-accent:#ffffff;
+  --head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html{height:100%}*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 var(--body);-webkit-font-smoothing:antialiased}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+main{position:relative;z-index:1}
+main{max-width:76rem;margin:0 auto;padding:clamp(2rem,8vw,4rem) 1.25rem 4rem}
+nav{display:flex;gap:1.25rem;flex-wrap:wrap;margin-bottom:2.5rem;font-weight:600}
+nav a{color:var(--muted);text-decoration:none}nav a:hover,nav a[aria-current]{color:var(--accent-text)}
+#lookup{display:block;width:100%;height:56rem;border:0;background:transparent;color-scheme:dark}
+.fallback{color:var(--muted);font-size:.9rem;margin:.75rem 0 0}
+.fallback a{color:var(--accent-text)}
+footer{margin-top:3rem;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line);padding-top:1.5rem}
+a:focus-visible{outline:3px solid var(--accent-text);outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<main>
+  <nav>
+    <a href="./">Home</a>
+    <a href="releases.html">Releases</a>
+    <a href="sneak-peeks.html">Sneak Peeks</a>
+    <a href="lookup.html" aria-current="page">Room Lookup</a>
+    <a href="me.html">Me</a>
+  </nav>
+  <iframe id="lookup" title="Rec Room Archive Lookup" allow="clipboard-write" src="https://lookup.alterindustries.dev/"></iframe>
+  <p class="fallback">Not loading? <a id="full" href="https://lookup.alterindustries.dev/">Open the lookup on its own page</a>.</p>
+  <footer>© 2026 Alter Industries · Room data from the Internet Archive's recroom-room-archive. Want something of yours taken down? Use "Request removal" above.</footer>
+</main>
+<script>
+/* The lookup itself runs at lookup.alterindustries.dev; this page shows it under the site menu.
+   It tells us its height (so the frame never scrolls on its own) and its current search,
+   which we copy into this page's address so searches and rooms can be shared and bookmarked. */
+(function(){
+  const LOOKUP = location.hostname === "localhost" ? "http://localhost:8787" : "https://lookup.alterindustries.dev";
+  const frame = document.getElementById("lookup"), full = document.getElementById("full");
+  const params = new URLSearchParams(location.search), keep = new URLSearchParams();
+  for (const k of ["by","q","before","room"]) if (params.get(k)) keep.set(k, params.get(k));
+  const path = params.get("page") === "takedown" ? "/takedown" : "/";
+  const src = LOOKUP + path + (keep.toString() ? "?" + keep : "");
+  frame.src = full.href = src;
+
+  let loads = 0;
+  frame.addEventListener("load", () => { if (loads++ && frame.getBoundingClientRect().top < 0) frame.scrollIntoView(); });
+  window.addEventListener("message", (e) => {
+    if (e.origin !== LOOKUP || e.source !== frame.contentWindow || e.data?.source !== "alter-lookup") return;
+    if (e.data.type === "size" && Number.isFinite(e.data.height)) {
+      frame.style.height = Math.max(400, Math.min(e.data.height, 200000)) + "px";
+    } else if (e.data.type === "url" && typeof e.data.search === "string") {
+      const q = new URLSearchParams(e.data.search);
+      if (e.data.path === "/takedown") q.set("page", "takedown");
+      const s = q.toString();
+      history.replaceState(null, "", "lookup.html" + (s ? "?" + s : ""));
+      full.href = LOOKUP + (e.data.path === "/takedown" ? "/takedown" : "/") + (e.data.search || "");
+    }
+  });
+})();
+</script>
+
+<script>
+/* Interactive background - mouse/finger reactive particles (matches the theme). */
+(function(){
+  const canvas = document.getElementById("bg"); if(!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const RGB = "80,24,221", GLOW = "155,123,255", LINK = 130, MOUSE = 170;
+  let w,h,dpr,dots=[],mouse={x:-9999,y:-9999};
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio||1,2);
+    w = window.innerWidth; h = window.innerHeight;
+    canvas.width = w*dpr; canvas.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    const count = Math.min(110, Math.round(w*h/14000));
+    dots = Array.from({length:count}, () => ({ x:Math.random()*w, y:Math.random()*h, vx:(Math.random()-.5)*.35, vy:(Math.random()-.5)*.35, r:Math.random()*1.6+.8 }));
+    if(still) draw();
+  }
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(const d of dots){
+      const mx=d.x-mouse.x, my=d.y-mouse.y, md=Math.hypot(mx,my);
+      if(md<120&&md>0){ d.x+=mx/md*1.2; d.y+=my/md*1.2; }
+      d.x+=d.vx; d.y+=d.vy;
+      if(d.x<0||d.x>w)d.vx*=-1; if(d.y<0||d.y>h)d.vy*=-1;
+    }
+    for(let i=0;i<dots.length;i++){
+      const a=dots[i];
+      ctx.fillStyle="rgba("+RGB+",.8)"; ctx.beginPath(); ctx.arc(a.x,a.y,a.r,0,6.2832); ctx.fill();
+      for(let j=i+1;j<dots.length;j++){
+        const b=dots[j], dist=Math.hypot(a.x-b.x,a.y-b.y);
+        if(dist<LINK){ ctx.strokeStyle="rgba("+RGB+","+(.45*(1-dist/LINK))+")"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+      }
+      const pd=Math.hypot(a.x-mouse.x,a.y-mouse.y);
+      if(pd<MOUSE){ ctx.strokeStyle="rgba("+GLOW+","+(.7*(1-pd/MOUSE))+")"; ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(mouse.x,mouse.y); ctx.stroke(); }
+    }
+  }
+  function loop(){ draw(); requestAnimationFrame(loop); }
+  window.addEventListener("resize", resize);
+  window.addEventListener("pointermove", e => { mouse.x=e.clientX; mouse.y=e.clientY; });
+  window.addEventListener("pointerleave", () => { mouse.x=mouse.y=-9999; });
+  window.addEventListener("pointerup", e => { if(e.pointerType==="touch") mouse.x=mouse.y=-9999; });
+  resize(); if(!still) loop();
+})();
+</script>
+</body>
+</html>
